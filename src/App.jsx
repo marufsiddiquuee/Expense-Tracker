@@ -1,7 +1,7 @@
 import { Routes, Route } from "react-router-dom";
 import Home from "./pages/Home";
 import Expenses from "./pages/Expenses";
-import ExpenseDetail from "./pages/ExpenseDetail";
+import ExpenseDetail from "./pages/ExpensesDetails";
 import NotFound from "./pages/NotFound";
 import { useExpenses } from "./hooks/useExpenses";
 
