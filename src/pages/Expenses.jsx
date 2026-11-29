@@ -1,93 +1,107 @@
 import { useState, useEffect } from "react";
-import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Badge } from "@/components/ui/badge";
+import Layout from "@/components/Layout";
+import FormField from "@/components/FormField";
+import SummaryCard from "@/components/SummaryCard";
+import ExpenseItem from "@/components/ExpenseItem";
+import { CATEGORIES, CATEGORY_NAMES } from "@/lib/categories";
 
-const CATEGORIES = {
-  Food: { emoji: "🍔", color: "bg-orange-100 text-orange-700" },
-  Transport: { emoji: "🚌", color: "bg-sky-100 text-sky-700" },
-  Study: { emoji: "📚", color: "bg-violet-100 text-violet-700" },
-  Other: { emoji: "🧾", color: "bg-slate-100 text-slate-700" },
-};
-const NAMES = Object.keys(CATEGORIES);
-
-export default function Expenses() {
-  const navigate = useNavigate();
-  const name = localStorage.getItem("name");
-
+export default function Expenses({ expenses, addExpense, removeExpense }) {
+  // Controlled inputs
   const [title, setTitle] = useState("");
   const [amount, setAmount] = useState("");
-  const [category, setCategory] = useState(NAMES[0]);
-  const [expenses, setExpenses] = useState(() => {
-    try {
-      return JSON.parse(localStorage.getItem("expenses")) || [];
-    } catch {
-      return [];
-    }
-  });
+  const [category, setCategory] = useState(CATEGORY_NAMES[0]);
+  const [errors, setErrors] = useState({});
 
-  // Redirect to Home if no name was entered
+  // Update the browser tab title whenever the number of expenses changes
   useEffect(() => {
-    if (!name) navigate("/");
-  }, [name, navigate]);
-
-  // Save expenses and update the tab title whenever they change
-  useEffect(() => {
-    localStorage.setItem("expenses", JSON.stringify(expenses));
     document.title = `Expenses (${expenses.length})`;
-  }, [expenses]);
+  }, [expenses.length]);
 
   const total = expenses.reduce((sum, e) => sum + e.amount, 0);
 
-  function addExpense(e) {
-    e.preventDefault();
+  function validate() {
+    const found = {};
     const value = parseFloat(amount);
-    if (!title.trim() || isNaN(value) || value <= 0) return;
-    setExpenses([
-      { id: Date.now(), title: title.trim(), amount: value, category },
-      ...expenses,
-    ]);
+
+    if (!title.trim()) found.title = "Title is required";
+    else if (title.trim().length < 3) found.title = "Title must be at least 3 characters";
+
+    if (amount === "") found.amount = "Amount is required";
+    else if (isNaN(value) || value <= 0) found.amount = "Amount must be greater than 0";
+
+    return found;
+  }
+
+  function handleSubmit(e) {
+    e.preventDefault();
+    const found = validate();
+    setErrors(found);
+    if (Object.keys(found).length > 0) return; // stop if there are errors
+
+    addExpense({ title: title.trim(), amount: parseFloat(amount), category });
     setTitle("");
     setAmount("");
   }
 
-  function removeExpense(id) {
-    setExpenses(expenses.filter((x) => x.id !== id));
-  }
-
   return (
-    <div className="mx-auto max-w-lg space-y-4 p-4 pb-10">
-      <div className="flex items-center justify-between pt-2">
-        <h1 className="text-xl font-bold">Hi, {name} 👋</h1>
-        <Button variant="outline" size="sm" onClick={() => navigate("/")}>
-          Switch user
-        </Button>
-      </div>
+    <Layout>
+      <SummaryCard total={total} count={expenses.length} />
 
-      <div className="rounded-3xl bg-gradient-to-br from-indigo-500 to-violet-600 p-6 text-white shadow-lg">
-        <p className="text-sm opacity-80">Total spent</p>
-        <p className="text-4xl font-bold tracking-tight">${total.toFixed(2)}</p>
-        <p className="mt-1 text-sm opacity-80">{expenses.length} expenses</p>
-      </div>
+      <form
+        onSubmit={handleSubmit}
+        noValidate
+        className="space-y-3 rounded-2xl bg-white p-4 shadow-sm ring-1 ring-black/5"
+      >
+        <FormField label="Title" error={errors.title}>
+          <Input
+            placeholder="What did you buy?"
+            value={title}
+            aria-invalid={!!errors.title}
+            onChange={(e) => {
+              setTitle(e.target.value);
+              setErrors((prev) => ({ ...prev, title: undefined }));
+            }}
+          />
+        </FormField>
 
-      <form onSubmit={addExpense} className="space-y-2 rounded-2xl bg-white p-4 shadow-sm ring-1 ring-black/5">
-        <Input placeholder="What did you buy?" value={title} onChange={(e) => setTitle(e.target.value)} />
         <div className="flex gap-2">
-          <Input type="number" placeholder="Amount" value={amount} onChange={(e) => setAmount(e.target.value)} />
-          <select
-            value={category}
-            onChange={(e) => setCategory(e.target.value)}
-            className="h-9 rounded-md border border-input bg-card px-2 text-sm"
-          >
-            {NAMES.map((c) => (
-              <option key={c} value={c}>
-                {CATEGORIES[c].emoji} {c}
-              </option>
-            ))}
-          </select>
+          <div className="flex-1">
+            <FormField label="Amount" error={errors.amount}>
+              <Input
+                type="number"
+                step="0.01"
+                placeholder="0.00"
+                value={amount}
+                aria-invalid={!!errors.amount}
+                onChange={(e) => {
+                  setAmount(e.target.value);
+                  setErrors((prev) => ({ ...prev, amount: undefined }));
+                }}
+              />
+            </FormField>
+          </div>
+          <div>
+            <FormField label="Category">
+              <select
+                value={category}
+                onChange={(e) => setCategory(e.target.value)}
+                className="h-9 rounded-md border border-input bg-card px-2 text-sm"
+              >
+                {CATEGORY_NAMES.map((c) => (
+                  <option key={c} value={c}>
+                    {CATEGORIES[c].emoji} {c}
+                  </option>
+                ))}
+              </select>
+            </FormField>
+          </div>
         </div>
-        <Button type="submit" className="w-full">+ Add Expense</Button>
+
+        <Button type="submit" className="w-full">
+          + Add Expense
+        </Button>
       </form>
 
       <div className="space-y-2">
@@ -97,29 +111,10 @@ export default function Expenses() {
             No expenses yet. Add your first one above.
           </div>
         )}
-        {expenses.map((x) => {
-          const cat = CATEGORIES[x.category] || CATEGORIES.Other;
-          return (
-            <div key={x.id} className="flex items-center gap-3 rounded-2xl bg-white p-3 shadow-sm ring-1 ring-black/5">
-              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-secondary text-xl">
-                {cat.emoji}
-              </div>
-              <div className="min-w-0 flex-1">
-                <p className="truncate font-medium">{x.title}</p>
-                <Badge className={cat.color}>{x.category}</Badge>
-              </div>
-              <span className="font-semibold">${x.amount.toFixed(2)}</span>
-              <button
-                onClick={() => removeExpense(x.id)}
-                className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full text-muted-foreground hover:bg-red-50 hover:text-destructive"
-                aria-label="Delete expense"
-              >
-                ✕
-              </button>
-            </div>
-          );
-        })}
+        {expenses.map((x) => (
+          <ExpenseItem key={x.id} expense={x} onDelete={removeExpense} />
+        ))}
       </div>
-    </div>
+    </Layout>
   );
 }
