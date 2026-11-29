@@ -3,7 +3,7 @@ export default function FormField({ label, error, children }) {
   return (
     <div className="space-y-1">
       <label className="block space-y-1">
-        <span className="text-sm font-medium">{label}</span>
+        <span className="block text-sm font-medium">{label}</span>
         {children}
       </label>
       {error && (
